@@ -1,0 +1,24 @@
+# Compose drops the dot from the folder name (the project shows up as
+# "scrum-party20"), and project names can't contain dots, so the container and
+# volume are named explicitly instead.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: scrum-party2.0-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: scrum_party
+      POSTGRES_PASSWORD: scrum_party
+      POSTGRES_DB: scrum_party
+    ports:
+      - "5433:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+
+volumes:
+  db-data:
+    name: scrum-party2.0-db
+
+networks:
+  default:
+    name: scrum-party2.0
