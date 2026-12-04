@@ -186,6 +186,7 @@ export function BurndownChart({
 
   return (
     <div className="chart-frame">
+      <BurndownSummary burndown={burndown} />
       <Chart
         definition={definition}
         ariaLabel={`${label}: ${burndown.remaining} av ${burndown.scope} poeng igjen`}
@@ -196,6 +197,57 @@ export function BurndownChart({
         <Legend color={AHEAD} label="Foran skjema" />
         <Legend color={BEHIND} label="Bak skjema" />
         <Legend color={MUTED} label="Ideell linje" dashed />
+      </div>
+    </div>
+  );
+}
+
+/** The totals the chart is about, readable without reading the chart. */
+function BurndownSummary({ burndown }: { burndown: Burndown }) {
+  const { scope, remaining, issues, issuesClosed, ahead } = burndown;
+  const closed = scope - remaining;
+  const pct = scope > 0 ? Math.min(100, (closed / scope) * 100) : 0;
+  const rounded = Math.round(ahead);
+  return (
+    <div className="mb-4 text-foreground">
+      <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
+        <div>
+          <p className="label-mono">Lukket</p>
+          <p className="num mt-1 text-3xl leading-none font-semibold">
+            {closed}
+            <span className="text-lg font-normal text-muted-foreground"> / {scope} SP</span>
+          </p>
+        </div>
+        <div>
+          <p className="label-mono">Igjen</p>
+          <p className="num mt-1 text-xl leading-none font-semibold">{remaining} SP</p>
+        </div>
+        <div>
+          <p className="label-mono">Issues</p>
+          <p className="num mt-1 text-xl leading-none font-semibold">
+            {issuesClosed}
+            <span className="text-base font-normal text-muted-foreground"> / {issues} lukket</span>
+          </p>
+        </div>
+        <div>
+          <p className="label-mono">Tempo</p>
+          <p
+            className="num mt-1 text-xl leading-none font-semibold"
+            style={{ color: rounded > 0 ? "var(--bac-sober-text)" : rounded < 0 ? "var(--bac-high-text)" : undefined }}
+          >
+            {rounded > 0 ? `+${rounded}` : rounded === 0 ? "±0" : rounded}
+          </p>
+        </div>
+      </div>
+      <div
+        className="mt-3 h-1.5 overflow-hidden rounded-[1px] bg-secondary"
+        role="progressbar"
+        aria-valuenow={Math.round(pct)}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label="Andel poeng lukket"
+      >
+        <div className="h-full bg-signal transition-[width] duration-500 ease-out" style={{ width: `${pct}%` }} />
       </div>
     </div>
   );

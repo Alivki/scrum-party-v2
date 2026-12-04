@@ -16,7 +16,7 @@ const trustedOrigins = Array.from(
   new Set(
     [
       baseURL,
-      "http://localhost:3000",
+      ...(process.env.NODE_ENV === "production" ? [] : ["http://localhost:3000"]),
       ...(process.env.BETTER_AUTH_TRUSTED_ORIGINS ?? "")
         .split(",")
         .map((s) => s.trim())
@@ -77,6 +77,8 @@ export const auth = betterAuth({
     username({
       minUsernameLength: 1,
       maxUsernameLength: 40,
+      // Same rule as the sign-up form. The default doesn't allow "-".
+      usernameValidator: (name) => /^[a-z0-9._-]{1,40}$/i.test(name),
     }),
     admin({
       defaultRole: "user",

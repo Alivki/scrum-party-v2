@@ -13,6 +13,13 @@ import { bacZoneFor, formatPromille, zoneText } from "~/lib/bac-zones";
 import { useCurrentUser } from "~/lib/session";
 import type { LeaderboardEntry, Team, TeamStanding } from "~/lib/types";
 
+/** Rank as a tracker would print it: 01, 02, … with the leader in full colour. */
+function Rank({ n }: { n: number }) {
+  return (
+    <span className={n === 1 ? "text-foreground" : "text-muted-foreground"}>{String(n).padStart(2, "0")}</span>
+  );
+}
+
 function Ahead({ value }: { value: number }) {
   const rounded = Math.round(value);
   if (rounded === 0) return <span className="text-muted-foreground">±0</span>;
@@ -67,19 +74,31 @@ export function PeopleLeaderboard({
       </TableHeader>
       <TableBody>
         {people.map((p, i) => (
-          <TableRow key={p.user.id} data-state={p.user.id === highlightUserId ? "selected" : undefined}>
-            <TableCell className="font-medium tabular-nums">{i + 1}</TableCell>
-            <TableCell>
+          <TableRow
+            key={p.user.id}
+            data-state={p.user.id === highlightUserId ? "selected" : undefined}
+            // With onSelect (the projector view) the whole row is the target; the button inside keeps it reachable by keyboard.
+            onClick={onSelect && p.user.id !== me?.id ? () => onSelect(p.user.id) : undefined}
+            className={onSelect && p.user.id !== me?.id ? "cursor-pointer" : undefined}
+          >
+            <TableCell className="num font-medium">
+              <Rank n={i + 1} />
+            </TableCell>
+            {/* max-w-0 + w-full lets the name column shrink so long names truncate. */}
+            <TableCell className="w-full max-w-0">
               {p.user.id === me?.id ? (
                 // Nothing links to your own page.
-                <span className="flex items-center gap-2">
+                <span className="flex min-w-0 items-center gap-2">
                   <PersonCell p={p} teamName={teamName} compact={compact} />
                 </span>
               ) : onSelect ? (
                 <button
                   type="button"
-                  onClick={() => onSelect(p.user.id)}
-                  className="flex items-center gap-2 text-left hover:underline"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelect(p.user.id);
+                  }}
+                  className="flex w-full min-w-0 items-center gap-2 text-left"
                 >
                   <PersonCell p={p} teamName={teamName} compact={compact} />
                 </button>
@@ -87,19 +106,19 @@ export function PeopleLeaderboard({
                 <Link
                   to="/e/$eventId/u/$userId"
                   params={{ eventId, userId: p.user.id }}
-                  className="flex items-center gap-2 hover:underline"
+                  className="flex min-w-0 items-center gap-2 hover:underline"
                 >
                   <PersonCell p={p} teamName={teamName} compact={compact} />
                 </Link>
               )}
             </TableCell>
-            <TableCell className="text-right font-medium tabular-nums">{p.pointsClosed}</TableCell>
-            {!compact && <TableCell className="hidden text-right tabular-nums sm:table-cell">{p.pointsTotal}</TableCell>}
-            {!compact && <TableCell className="hidden text-right tabular-nums md:table-cell">{p.drinksClosed}</TableCell>}
-            <TableCell className="text-right tabular-nums">
+            <TableCell className="num text-right font-semibold">{p.pointsClosed}</TableCell>
+            {!compact && <TableCell className="num hidden text-right sm:table-cell">{p.pointsTotal}</TableCell>}
+            {!compact && <TableCell className="num hidden text-right md:table-cell">{p.drinksClosed}</TableCell>}
+            <TableCell className="num text-right">
               <Ahead value={p.ahead} />
             </TableCell>
-            <TableCell className="text-right tabular-nums">
+            <TableCell className="num text-right">
               <Promille value={showPeak ? p.peakPromille : p.promille} />
             </TableCell>
           </TableRow>
@@ -120,11 +139,11 @@ function PersonCell({
 }) {
   return (
     <>
-      <UserAvatar user={p.user} className="size-6" />
-      <span className="truncate">{p.user.name}</span>
+      <UserAvatar user={p.user} className="size-7 shrink-0" />
+      <span className="min-w-0 truncate font-medium">{p.user.name}</span>
       {p.teamId && !compact && (
-        <Badge variant="secondary" className="hidden lg:inline-flex">
-          {teamName.get(p.teamId)}
+        <Badge variant="secondary" className="hidden max-w-40 lg:inline-flex">
+          <span className="truncate">{teamName.get(p.teamId)}</span>
         </Badge>
       )}
     </>
@@ -159,37 +178,48 @@ export function TeamLeaderboard({
       </TableHeader>
       <TableBody>
         {teams.map((t, i) => (
-          <TableRow key={t.team.id} data-state={t.team.id === highlightTeamId ? "selected" : undefined}>
-            <TableCell className="font-medium tabular-nums">{i + 1}</TableCell>
-            <TableCell>
+          <TableRow
+            key={t.team.id}
+            data-state={t.team.id === highlightTeamId ? "selected" : undefined}
+            onClick={onSelect ? () => onSelect(t.team.id) : undefined}
+            className={onSelect ? "cursor-pointer" : undefined}
+          >
+            <TableCell className="num font-medium">
+              <Rank n={i + 1} />
+            </TableCell>
+            <TableCell className="w-full max-w-0">
               {onSelect ? (
-                <button type="button" onClick={() => onSelect(t.team.id)} className="font-medium hover:underline">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelect(t.team.id);
+                  }}
+                  className="block w-full truncate text-left font-medium"
+                >
                   {t.team.name}
                 </button>
               ) : (
                 <Link
                   to="/e/$eventId/t/$teamId"
                   params={{ eventId, teamId: t.team.id }}
-                  className="font-medium hover:underline"
+                  className="block truncate font-medium hover:underline"
                 >
                   {t.team.name}
                 </Link>
               )}
-              <div className="text-xs text-muted-foreground">
+              <div className="mt-0.5 truncate text-xs text-muted-foreground">
                 {t.team.members.map((m) => m.name).join(", ") || "Ingen medlemmer"}
               </div>
             </TableCell>
-            <TableCell className="text-right tabular-nums">{t.pointsClosed}</TableCell>
-            <TableCell className="text-right tabular-nums">
+            <TableCell className="num text-right">{t.pointsClosed}</TableCell>
+            <TableCell className="num text-right">
               <Ahead value={t.ahead} />
             </TableCell>
-            <TableCell className="text-right text-base font-semibold tabular-nums">{t.score}</TableCell>
+            <TableCell className="num text-right text-lg font-semibold">{t.score}</TableCell>
           </TableRow>
         ))}
       </TableBody>
     </Table>
   );
 }
-
-export const SCORE_EXPLAINER =
-  "Score = lukkede poeng + tempo. Tempo er hvor mange poeng teamet ligger foran (+) eller bak (−) den ideelle burndown-linjen akkurat nå. Ved slutt er idealet 0, så alt som ikke er lukket trekkes fra.";

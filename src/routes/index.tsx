@@ -1,8 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
+import { Wordmark } from "~/components/app-shell";
 import { Button } from "~/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
@@ -19,27 +19,22 @@ export const Route = createFileRoute("/")({
 
 function LoginPage() {
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle className="text-2xl">Scrumfest 2.0</CardTitle>
-          <CardDescription>Hver drink er en issue. Kvelden er en sprint.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Tabs defaultValue="login">
-            <TabsList className="mb-4 grid w-full grid-cols-2">
-              <TabsTrigger value="login">Logg inn</TabsTrigger>
-              <TabsTrigger value="register">Ny bruker</TabsTrigger>
-            </TabsList>
-            <TabsContent value="login">
-              <AuthForm mode="login" />
-            </TabsContent>
-            <TabsContent value="register">
-              <AuthForm mode="register" />
-            </TabsContent>
-          </Tabs>
-        </CardContent>
-      </Card>
+    <div className="flex min-h-screen flex-col items-center justify-center px-4 py-8">
+      <div className="w-full max-w-sm">
+        <Wordmark size="lg" className="mb-10" />
+        <Tabs defaultValue="login" className="w-full">
+          <TabsList className="mb-6 grid h-10 w-full grid-cols-2">
+            <TabsTrigger value="login">Logg inn</TabsTrigger>
+            <TabsTrigger value="register">Ny bruker</TabsTrigger>
+          </TabsList>
+          <TabsContent value="login">
+            <AuthForm mode="login" />
+          </TabsContent>
+          <TabsContent value="register">
+            <AuthForm mode="register" />
+          </TabsContent>
+        </Tabs>
+      </div>
     </div>
   );
 }
@@ -79,9 +74,11 @@ function AuthForm({ mode }: { mode: "login" | "register" }) {
         });
         if (res.error) {
           throw new Error(
-            res.error.code?.includes("USERNAME") || res.error.code?.includes("EXIST")
+            res.error.code === "USERNAME_IS_ALREADY_TAKEN" || res.error.code?.startsWith("USER_ALREADY_EXISTS")
               ? "Brukernavnet er tatt."
-              : (res.error.message ?? "Klarte ikke å lage bruker."),
+              : res.error.code === "INVALID_USERNAME"
+                ? "Brukernavn kan bare ha a–z, 0–9, punktum, bindestrek og understrek."
+                : (res.error.message ?? "Klarte ikke å lage bruker."),
           );
         }
       }
@@ -118,7 +115,7 @@ function AuthForm({ mode }: { mode: "login" | "register" }) {
         />
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
-      <Button type="submit" className="w-full" disabled={busy}>
+      <Button type="submit" size="lg" className="w-full" disabled={busy}>
         {mode === "login" ? "Logg inn" : "Lag bruker"}
       </Button>
       {mode === "register" && (

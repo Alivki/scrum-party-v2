@@ -6,7 +6,7 @@ import { useNow } from "~/components/event-status";
 import { KanbanBoard, doneLockReason } from "~/components/kanban-board";
 import { SprintPicker, useSprintChoice } from "~/components/sprint-picker";
 import { Masthead, PageTop, Section, pointsStat, rankValue } from "~/components/layout";
-import { PeopleLeaderboard, SCORE_EXPLAINER } from "~/components/leaderboards";
+import { PeopleLeaderboard } from "~/components/leaderboards";
 import { UserAvatar } from "~/components/user-avatar";
 import { q } from "~/lib/queries";
 import { useCurrentUser } from "~/lib/session";
@@ -81,16 +81,7 @@ function TeamPage() {
       <div className="mx-auto max-w-7xl">
         <div className="grid lg:grid-cols-[1fr_26rem]">
           <Section
-            title={
-              <>
-                Burndown{" "}
-                {!!burndown.data?.scope && (
-                  <span className="text-sm font-normal text-muted-foreground">
-                    · {burndown.data.remaining} av {burndown.data.scope} poeng igjen
-                  </span>
-                )}
-              </>
-            }
+            title="Burndown"
             right={view.data && <SprintPicker view={view.data} value={sprintId} onChange={setSprintId} />}
           >
             {burndown.data ? (
@@ -98,7 +89,6 @@ function TeamPage() {
             ) : (
               <div className="h-[340px]" />
             )}
-            <p className="mt-3 text-xs text-muted-foreground">{SCORE_EXPLAINER}</p>
           </Section>
           <aside className="min-w-0 lg:border-l">
             <Section title="Medlemmer">

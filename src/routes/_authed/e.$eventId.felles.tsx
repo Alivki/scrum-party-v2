@@ -81,8 +81,8 @@ function FellesPage() {
   if (!event) return <div className="grid h-screen place-items-center text-sm text-muted-foreground">Laster…</div>;
 
   const teamList = teams.data?.teams ?? [];
-  // Room for the legend under the chart.
-  const chartHeight = Math.max(200, chartBox.height - 32);
+  // Room for the totals above the chart and the legend under it.
+  const chartHeight = Math.max(200, chartBox.height - 120);
   const finished = phase === "after";
 
   async function toggleFullscreen() {
@@ -93,12 +93,8 @@ function FellesPage() {
   return (
     <div ref={rootRef} className="flex h-screen w-screen flex-col overflow-hidden bg-background">
       <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-2">
-        <h1 className="text-xl font-semibold">{event.name}</h1>
-        <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-          <span className="inline-block size-1.5 animate-pulse rounded-full" style={{ background: "var(--bac-high)" }} />
-          live
-        </span>
-        <span className="text-sm text-muted-foreground">{teams.data?.participants.length ?? 0} deltakere</span>
+        <h1 className="max-w-[40vw] truncate text-2xl font-semibold tracking-tight">{event.name}</h1>
+        <span className="num text-sm text-muted-foreground">{teams.data?.participants.length ?? 0} deltakere</span>
         <div className="ml-auto flex items-center gap-3">
           <SprintClock sprints={view.data!.sprints} hasSprints={view.data!.hasSprints} now={now} />
           <Button
@@ -119,7 +115,7 @@ function FellesPage() {
         </div>
       </header>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_34rem]">
+      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_28rem]">
         {focus ? (
           <FocusView
             eventId={eventId}
@@ -150,19 +146,13 @@ function FellesPage() {
                   </SelectContent>
                 </Select>
               </div>
-              {selected !== "grid" && !!burndown.data?.scope && (
-                <span className="text-sm text-muted-foreground">
-                  {burndown.data.remaining} av {burndown.data.scope} poeng igjen ·{" "}
-                  {burndown.data.ahead >= 0 ? `${burndown.data.ahead} foran` : `${-burndown.data.ahead} bak`}
-                </span>
-              )}
             </div>
             <div ref={chartBox.ref} className="min-h-0 flex-1 px-3 pb-3">
               {selected === "grid" ? (
                 <div className="grid h-full auto-rows-min grid-cols-2 gap-4 overflow-auto">
                   {(teamBurndowns.data ?? []).map(({ team, burndown: b }) => (
                     <div key={team.id} className="min-w-0">
-                      <p className="text-sm font-medium">
+                      <p className="truncate text-sm font-medium">
                         {team.name}{" "}
                         <span className="font-normal text-muted-foreground">
                           · {b.ahead >= 0 ? `${b.ahead} foran` : `${-b.ahead} bak`}
@@ -317,18 +307,15 @@ function SprintClock({
   if (!running && !next) return <span className="text-lg font-semibold">Ferdig</span>;
   const label = running
     ? hasSprints
-      ? `${running.name} · igjen`
-      : "Igjen"
+      ? running.name
+      : null
     : hasSprints && next !== sprints[0]
       ? `Pause · ${next!.name} starter om`
       : "Starter om";
   return (
     <span>
-      <span className="mr-2 text-sm text-muted-foreground">{label}</span>
-      <Countdown
-        to={running ? running.endsAt : next!.startsAt}
-        className="font-mono text-3xl font-semibold tabular-nums"
-      />
+      {label && <span className="label-mono mr-3">{label}</span>}
+      <Countdown to={running ? running.endsAt : next!.startsAt} className="num text-4xl font-semibold" />
     </span>
   );
 }

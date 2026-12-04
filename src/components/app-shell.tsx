@@ -11,32 +11,64 @@ import {
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 import { useCurrentUser, useLogout } from "~/lib/session";
+import { cn } from "~/lib/utils";
 
-/** `bleed` drops the main padding, for pages built from full-width sections. */
-export function AppShell({ children, bleed = false }: { children: ReactNode; bleed?: boolean }) {
+/** The project key in a box, then the name, like a tracker's project switcher. */
+export function Wordmark({ className, size = "sm" }: { className?: string; size?: "sm" | "lg" }) {
+  const lg = size === "lg";
+  return (
+    <span className={cn("flex items-center", lg ? "gap-3" : "gap-2.5", className)}>
+      <span className={cn("font-semibold tracking-tight", lg && "text-4xl")}>Scrumfest</span>
+      <span
+        className={cn(
+          "num rounded-sm border text-muted-foreground",
+          lg ? "px-1.5 text-sm leading-6" : "px-1 text-[0.6875rem] leading-4",
+        )}
+      >
+        v2.0
+      </span>
+    </span>
+  );
+}
+
+/**
+ * `bleed` drops the main padding, for pages built from full-width sections.
+ * `setup` hides the nav links while someone is still getting set up.
+ */
+export function AppShell({
+  children,
+  bleed = false,
+  setup = false,
+}: {
+  children: ReactNode;
+  bleed?: boolean;
+  setup?: boolean;
+}) {
   const { data: me } = useCurrentUser();
   const logout = useLogout();
   const isAdmin = me?.role === "admin";
   return (
     <div className="min-h-screen">
-      <header className="border-b">
+      <header className="sticky top-0 z-30 border-b bg-background">
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4">
-          <Link to={isAdmin ? "/admin" : "/events"} className="font-semibold">
-            Scrumfest 2.0
+          <Link to={isAdmin ? "/admin" : "/events"} className="flex items-center">
+            <Wordmark />
           </Link>
-          <nav className="flex items-center gap-1 text-sm">
-            {/* Admins run events rather than join them, so they only get Admin. */}
-            <Button variant="ghost" size="sm" asChild>
-              {isAdmin ? <Link to="/admin">Admin</Link> : <Link to="/events">Arrangementer</Link>}
-            </Button>
-          </nav>
+          {!setup && (
+            <nav className="flex items-center gap-1 text-sm">
+              {/* Admins run events rather than join them, so they only get Admin. */}
+              <Button variant="ghost" size="sm" asChild>
+                {isAdmin ? <Link to="/admin">Admin</Link> : <Link to="/events">Arrangementer</Link>}
+              </Button>
+            </nav>
+          )}
           <div className="ml-auto">
             {me && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="sm" className="gap-2">
                     <UserAvatar user={me} className="size-6" />
-                    <span className="hidden sm:inline">{me.name}</span>
+                    <span className="hidden max-w-40 truncate sm:inline">{me.name}</span>
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">

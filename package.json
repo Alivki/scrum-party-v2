@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite dev --port 3000 --host",
+    "dev": "docker compose up -d --wait && bun run db:migrate && vite dev --port 3000 --host",
+    "dev:app": "vite dev --port 3000 --host",
     "build": "vite build",
     "start": "bun run server.ts",
     "typecheck": "tsc --noEmit",

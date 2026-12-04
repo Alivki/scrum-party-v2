@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 export function EmptyChart({ height, title, children }: { height: number; title: string; children?: ReactNode }) {
   return (
     <div
-      className="flex flex-col items-center justify-center gap-1 rounded-lg border border-dashed px-6 text-center"
+      className="flex flex-col items-center justify-center gap-1 px-6 text-center"
       style={{ height }}
     >
       <p className="text-sm font-medium">{title}</p>

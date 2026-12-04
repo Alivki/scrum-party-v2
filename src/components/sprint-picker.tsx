@@ -12,8 +12,8 @@ import type { EventView } from "~/lib/types";
 
 /**
  * Which sprint's burndown to show: the running one by default (else the next,
- * else the last), or "all" for the whole event. Events without sprints are
- * always "all".
+ * else the last). There's no whole-event view; events without sprints send
+ * "all", which the server reads as their one implicit sprint.
  */
 export function useSprintChoice(view: Pick<EventView, "sprints" | "hasSprints"> | undefined) {
   const [chosen, setChosen] = useState<string | null>(null);
@@ -56,7 +56,6 @@ export function SprintPicker({
             </span>
           </SelectItem>
         ))}
-        <SelectItem value="all">Hele arrangementet</SelectItem>
       </SelectContent>
     </Select>
   );

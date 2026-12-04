@@ -16,7 +16,7 @@ export function OnboardingSteps({ current }: { current: 1 | 2 | 3 }) {
             {i > 0 && <span className="h-px w-6 bg-border sm:w-10" />}
             <span
               className={cn(
-                "grid size-6 place-items-center rounded-full border text-xs font-medium",
+                "num grid size-6 place-items-center rounded-sm border text-xs font-medium",
                 (done || active) && "border-primary bg-primary text-primary-foreground",
               )}
             >

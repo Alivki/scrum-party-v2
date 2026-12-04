@@ -24,7 +24,18 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Lock, MoreHorizontal } from "lucide-react";
+import {
+  CircleCheck,
+  CircleDashed,
+  CircleDot,
+  CircleEllipsis,
+  CircleSlash,
+  Lock,
+  MoreHorizontal,
+  Pencil,
+  Trash2,
+  type LucideIcon,
+} from "lucide-react";
 import * as React from "react";
 import { IssueForm } from "~/components/issue-form";
 import { UserAvatar } from "~/components/user-avatar";
@@ -38,7 +49,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "~/components/ui/alert-dialog";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "~/components/ui/dialog";
 import {
@@ -53,7 +63,7 @@ import { deleteIssue, moveIssue } from "~/lib/fns/issues";
 import { BOARD_KEYS, q } from "~/lib/queries";
 import type { Issue, IssueStatus, IssueWithUser } from "~/lib/types";
 import { ISSUE_STATUSES, STATUS_LABEL } from "~/lib/types";
-import { doneLockMessage, issueSprintId, type SprintWindow } from "~/lib/sprint";
+import { boardLockMessage, doneLockMessage, issueDoneLockMessage, issueMoveLockMessage, issueSprintId, type SprintWindow } from "~/lib/sprint";
 import { cn, errorMessage } from "~/lib/utils";
 
 interface Props {
@@ -67,6 +77,17 @@ interface Props {
   /** Why issues can't be moved into or out of Ferdig right now, if they can't. */
   doneLockedReason?: string | null;
 }
+
+// Shape tells the statuses apart; only "in progress" and "blocked" get colour.
+const STATUS_ICON: Record<IssueStatus, { icon: LucideIcon; className: string }> = {
+  todo: { icon: CircleDashed, className: "text-muted-foreground" },
+  in_progress: { icon: CircleDot, className: "text-signal" },
+  blocked: { icon: CircleSlash, className: "text-destructive" },
+  review: { icon: CircleEllipsis, className: "text-foreground" },
+  done: { icon: CircleCheck, className: "text-muted-foreground" },
+};
+
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 // Prefer what's under the pointer, so empty columns can receive drops.
 const collision: CollisionDetection = (args) => {
@@ -91,6 +112,14 @@ export function KanbanBoard({
     const names = new Map(sprints.map((s) => [s.id, s.name]));
     return (issue: Issue) => names.get(issueSprintId(issue, sprints, Date.now())) ?? null;
   }, [view.data]);
+  // Before the event starts nothing moves; the parent re-renders every second, so this stays current.
+  // Admins can move anything at any time, so none of the locks apply to them.
+  const boardLocked = !isAdmin && view.data ? boardLockMessage(view.data.event, Date.now()) || null : null;
+  /** Why this card can't move at all right now, or null if it can. */
+  const moveLockOf = (issue: Issue) =>
+    isAdmin
+      ? null
+      : (boardLocked ?? (view.data ? issueMoveLockMessage(issue, view.data.sprints, Date.now()) || null : null));
   const [activeId, setActiveId] = React.useState<string | null>(null);
   const [editing, setEditing] = React.useState<Issue | null>(null);
   const [pendingDelete, setPendingDelete] = React.useState<IssueWithUser | null>(null);
@@ -148,13 +177,25 @@ export function KanbanBoard({
       ? (id as IssueStatus)
       : (local.find((i) => i.id === id)?.status ?? null);
 
+  /** Players move their own cards; admins move anyone's. */
   const isMine = (id: string) =>
-    !!currentUserId && local.find((i) => i.id === id)?.userId === currentUserId;
+    !!currentUserId && (isAdmin || local.find((i) => i.id === id)?.userId === currentUserId);
 
-  /** False (with a notice) when the move would close or re-open an issue while that's locked. */
-  function allowed(from: IssueStatus, to: IssueStatus) {
-    if (doneLockedReason && (from === "done") !== (to === "done")) {
-      setNotice(doneLockedReason);
+  /**
+   * False (with a notice) when the move would close or re-open an issue while
+   * that's locked, or close one planned for a sprint that hasn't started.
+   */
+  function allowed(issue: Issue, from: IssueStatus, to: IssueStatus) {
+    const moveLocked = moveLockOf(issue);
+    if (moveLocked) {
+      setNotice(moveLocked);
+      return false;
+    }
+    if (isAdmin || (from === "done") === (to === "done")) return true;
+    const reason =
+      doneLockedReason ?? (view.data ? issueDoneLockMessage(issue, view.data.sprints, Date.now()) || null : null);
+    if (reason) {
+      setNotice(reason);
       return false;
     }
     return true;
@@ -162,6 +203,8 @@ export function KanbanBoard({
 
   function onDragStart(e: DragStartEvent) {
     const id = String(e.active.id);
+    const issue = local.find((i) => i.id === id);
+    if (!issue || moveLockOf(issue)) return;
     if (isMine(id)) setActiveId(id);
   }
 
@@ -174,7 +217,8 @@ export function KanbanBoard({
     if (!isMine(id)) return;
     const from = findContainer(id);
     const to = findContainer(overId);
-    if (!from || !to || !allowed(from, to)) return;
+    const issue = local.find((i) => i.id === id);
+    if (!from || !to || !issue || !allowed(issue, from, to)) return;
 
     let position: number;
     if (from === to) {
@@ -198,14 +242,14 @@ export function KanbanBoard({
   }
 
   function moveTo(issue: IssueWithUser, status: IssueStatus) {
-    if (issue.status === status || !allowed(issue.status, status)) return;
+    if (issue.status === status || !allowed(issue, issue.status, status)) return;
     const position = byStatus[status].length;
     setLocal((prev) => prev.map((i) => (i.id === issue.id ? { ...i, status, position } : i)));
     move.mutate({ id: issue.id, status, position });
   }
 
   const active = activeId ? local.find((i) => i.id === activeId) : null;
-  const ctx = { eventId, currentUserId, showOwner, isAdmin, doneLockedReason, onEdit: setEditing, moveTo, sprintOf };
+  const ctx = { eventId, currentUserId, showOwner, isAdmin, doneLockedReason, boardLocked, moveLockOf, onEdit: setEditing, moveTo, sprintOf };
 
   return (
     <DndContext
@@ -216,7 +260,8 @@ export function KanbanBoard({
       measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
     >
       {notice && (
-        <p role="status" className="mb-3 rounded-md border px-3 py-2 text-sm">
+        <p role="status" className="mb-3 flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm">
+          <Lock className="size-3.5 shrink-0 text-muted-foreground" />
           {notice}
         </p>
       )}
@@ -227,7 +272,7 @@ export function KanbanBoard({
               key={status}
               status={status}
               issues={byStatus[status]}
-              locked={status === "done" && !!doneLockedReason}
+              locked={status === "done" && !!doneLockedReason && !isAdmin}
               onRequestDelete={setPendingDelete}
               {...ctx}
             />
@@ -276,6 +321,10 @@ type Ctx = {
   showOwner: boolean;
   isAdmin: boolean;
   doneLockedReason: string | null;
+  /** Set while the event hasn't started: no card can move. */
+  boardLocked: string | null;
+  /** Why a card can't move at all right now (board locked, or its sprint hasn't started). */
+  moveLockOf: (i: Issue) => string | null;
   onEdit: (i: Issue) => void;
   sprintOf: ((i: Issue) => string | null) | null;
   moveTo: (issue: IssueWithUser, status: IssueStatus) => void;
@@ -295,24 +344,30 @@ function Column({
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: status });
   const points = issues.reduce((s, i) => s + i.storyPoints, 0);
+  const { icon: Icon, className: iconClass } = STATUS_ICON[status];
   return (
-    <div className="flex flex-col rounded-lg border bg-muted/40">
-      <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
-        <h3 className="flex items-center gap-1.5 text-sm font-medium">
+    <div className="flex flex-col rounded-lg bg-muted/60">
+      <div className="flex items-center justify-between gap-2 px-3 pt-2.5 pb-1.5">
+        <h3 className="flex items-center gap-2 text-sm font-medium">
+          <Icon className={cn("size-4", iconClass)} aria-hidden />
           {STATUS_LABEL[status]}
+          <span className="num text-xs font-normal text-muted-foreground">{issues.length}</span>
           {locked && <Lock className="size-3.5 text-muted-foreground" aria-label="Låst" />}
         </h3>
-        <span className="text-xs tabular-nums text-muted-foreground">
-          {issues.length} · {points}p
-        </span>
+        <span className="num text-xs text-muted-foreground">{points} SP</span>
       </div>
       <div
         ref={setNodeRef}
-        className={cn("flex max-h-[26rem] min-h-32 flex-1 flex-col gap-2 overflow-y-auto p-2", isOver && "bg-muted")}
+        className={cn(
+          "flex max-h-[26rem] min-h-32 flex-1 flex-col gap-1.5 overflow-y-auto rounded-b-lg p-1.5 transition-colors duration-150",
+          isOver && "bg-signal-soft",
+        )}
       >
         <SortableContext items={issues.map((i) => i.id)} strategy={verticalListSortingStrategy}>
           {issues.length === 0 ? (
-            <p className="py-6 text-center text-xs text-muted-foreground">Tom</p>
+            <p className="m-1 rounded-md border border-dashed py-6 text-center text-xs text-muted-foreground">
+              {status === "done" ? "Ingenting levert ennå" : "Tom"}
+            </p>
           ) : (
             issues.map((issue) => (
               <SortableIssue key={issue.id} issue={issue} onRequestDelete={onRequestDelete} {...ctx} />
@@ -329,10 +384,11 @@ function SortableIssue({
   onRequestDelete,
   ...ctx
 }: Ctx & { issue: IssueWithUser; onRequestDelete: (i: IssueWithUser) => void }) {
-  const isOwn = ctx.currentUserId === issue.userId;
+  const canDrag =
+    !!ctx.currentUserId && (ctx.isAdmin || ctx.currentUserId === issue.userId) && !ctx.moveLockOf(issue);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: issue.id,
-    disabled: !isOwn,
+    disabled: !canDrag,
   });
   return (
     <div
@@ -342,7 +398,7 @@ function SortableIssue({
         transition,
         opacity: isDragging ? 0.3 : 1,
       }}
-      {...(isOwn ? { ...attributes, ...listeners } : {})}
+      {...(canDrag ? { ...attributes, ...listeners } : {})}
     >
       <IssueCard issue={issue} onRequestDelete={onRequestDelete} {...ctx} />
     </div>
@@ -358,6 +414,8 @@ function IssueCard({
   onEdit,
   moveTo,
   sprintOf,
+  boardLocked,
+  moveLockOf,
   onRequestDelete,
   dragging,
 }: Ctx & {
@@ -366,6 +424,8 @@ function IssueCard({
   dragging?: boolean;
 }) {
   const isOwn = currentUserId === issue.userId;
+  const canMove = (isOwn || isAdmin) && !moveLockOf(issue);
+  const moveLock = moveLockOf(issue);
   const isDone = issue.status === "done";
   const canEdit = isOwn || isAdmin;
   const canDelete = (isOwn || isAdmin) && !!onRequestDelete;
@@ -374,27 +434,48 @@ function IssueCard({
   return (
     <div
       className={cn(
-        "rounded-md border bg-card p-2.5 text-card-foreground shadow-xs",
-        isOwn && "cursor-grab touch-manipulation",
-        dragging && "shadow-md",
+        "rounded-md border bg-card p-2.5 text-card-foreground transition-colors duration-150",
+        canMove && "cursor-grab touch-manipulation hover:border-input",
+        dragging && "cursor-grabbing border-signal shadow-lg shadow-black/40",
       )}
     >
-      <div className="flex items-start justify-between gap-2">
-        <p className={cn("min-w-0 flex-1 text-sm font-medium leading-snug", isDone && "text-muted-foreground line-through")}>
+      <div className="flex items-start justify-between gap-3">
+        <p className={cn("min-w-0 flex-1 text-[0.9375rem] leading-snug font-semibold", isDone && "text-muted-foreground")}>
           {issue.title}
         </p>
-        <span className="shrink-0 text-sm font-semibold tabular-nums">{issue.storyPoints}p</span>
+        <span
+          className={cn(
+            "num shrink-0 rounded-sm px-1.5 py-0.5 text-xs font-semibold",
+            isDone ? "bg-secondary text-muted-foreground" : "bg-primary text-primary-foreground",
+          )}
+          title={`${issue.storyPoints} story points`}
+        >
+          {issue.storyPoints} SP
+        </span>
       </div>
-      <p className="mt-1 truncate text-xs text-muted-foreground">
-        {issue.drinkName} · {issue.drinkSizeMl} ml · {issue.alcoholPercent}%
+      {/* The title is often just the drink's name; only repeat it when it says something new. */}
+      <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-[0.8125rem] text-foreground/75 tabular-nums">
+        {!sameName(issue.title, issue.drinkName) && (
+          <>
+            <span className="truncate">{issue.drinkName}</span>
+            <span aria-hidden className="text-muted-foreground/60">·</span>
+          </>
+        )}
+        <span>{issue.drinkSizeMl} ml</span>
+        <span aria-hidden className="text-muted-foreground/60">·</span>
+        <span>{issue.alcoholPercent} %</span>
+        {sprintOf && (
+          <>
+            <span aria-hidden className="text-muted-foreground/60">·</span>
+            <span className="flex items-center gap-1 text-muted-foreground" title={moveLock ?? undefined}>
+              {moveLock && !boardLocked && <Lock className="size-3" aria-label="Låst" />}
+              {sprintOf(issue)}
+            </span>
+          </>
+        )}
       </p>
-      {sprintOf && (
-        <Badge variant="outline" className="mt-1.5 text-[10px]">
-          {sprintOf(issue)}
-        </Badge>
-      )}
       {(showOwner || hasMenu) && (
-        <div className="mt-2 flex items-center justify-between gap-2">
+        <div className="mt-2.5 flex items-center justify-between gap-2">
           {showOwner && issue.user.id === currentUserId ? (
             <span className="flex min-w-0 items-center gap-1.5 text-xs">
               <UserAvatar user={issue.user} className="size-5" />
@@ -419,29 +500,39 @@ function IssueCard({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="size-6"
-                  aria-label="Valg"
+                  className="-my-1 -mr-1.5 size-8 text-muted-foreground hover:text-foreground"
+                  aria-label="Flytt, endre eller slett"
                   onPointerDown={(e) => e.stopPropagation()}
                 >
                   <MoreHorizontal />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                {isOwn && (
+                {canMove && (
                   <>
                     <DropdownMenuLabel>Flytt til</DropdownMenuLabel>
-                    {ISSUE_STATUSES.filter((s) => s !== issue.status).map((s) => (
-                      <DropdownMenuItem key={s} onSelect={() => moveTo(issue, s)}>
-                        {STATUS_LABEL[s]}
-                      </DropdownMenuItem>
-                    ))}
+                    {ISSUE_STATUSES.filter((s) => s !== issue.status).map((s) => {
+                      const { icon: Icon, className } = STATUS_ICON[s];
+                      return (
+                        <DropdownMenuItem key={s} onSelect={() => moveTo(issue, s)}>
+                          <Icon className={className} aria-hidden />
+                          {STATUS_LABEL[s]}
+                        </DropdownMenuItem>
+                      );
+                    })}
                     <DropdownMenuSeparator />
                   </>
                 )}
-                {canEdit && <DropdownMenuItem onSelect={() => onEdit(issue)}>Endre</DropdownMenuItem>}
+                {canEdit && (
+                  <DropdownMenuItem onSelect={() => onEdit(issue)}>
+                    <Pencil aria-hidden />
+                    Endre issue
+                  </DropdownMenuItem>
+                )}
                 {canDelete && (
                   <DropdownMenuItem variant="destructive" onSelect={() => onRequestDelete!(issue)}>
-                    Slett
+                    <Trash2 aria-hidden />
+                    Slett issue
                   </DropdownMenuItem>
                 )}
               </DropdownMenuContent>

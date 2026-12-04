@@ -11,7 +11,13 @@ services:
       POSTGRES_PASSWORD: scrum_party
       POSTGRES_DB: scrum_party
     ports:
-      - "5433:5432"
+      # Localhost only: the password above is public, so don't expose it on the LAN.
+      - "127.0.0.1:5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U scrum_party -d scrum_party"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
     volumes:
       - db-data:/var/lib/postgresql/data
 

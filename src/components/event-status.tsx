@@ -38,12 +38,26 @@ export function Countdown({ to, className }: { to: number; className?: string })
   );
 }
 
+/** "Pågår" with a pulsing dot, for a sprint that's running. */
+export function LiveDot({ label = "Pågår" }: { label?: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 font-mono text-[0.6875rem] font-medium tracking-[0.06em] text-signal uppercase">
+      <span className="relative flex size-2">
+        <span className="absolute inset-0 animate-ping rounded-full bg-signal opacity-60" />
+        <span className="relative size-2 rounded-full bg-signal" />
+      </span>
+      {label}
+    </span>
+  );
+}
+
 const PHASE_LABEL = { before: "Starter snart", running: "Pågår", after: "Ferdig" } as const;
 
 export function PhaseBadge({ event }: { event: Pick<EventInfo, "startsAt" | "endsAt"> }) {
   const now = useNow(30_000);
   if (now === null) return null;
   const phase = sprintPhase(event, now);
-  return <Badge variant={phase === "running" ? "default" : "secondary"}>{PHASE_LABEL[phase]}</Badge>;
+  if (phase === "running") return <LiveDot />;
+  return <Badge variant="secondary">{PHASE_LABEL[phase]}</Badge>;
 }
 

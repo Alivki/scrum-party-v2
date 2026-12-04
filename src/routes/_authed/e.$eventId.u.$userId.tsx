@@ -69,9 +69,9 @@ function PersonPage() {
               user={person}
               sub={
                 team && (
-                  <Badge variant="secondary" asChild>
+                  <Badge variant="secondary" className="max-w-48" asChild>
                     <Link to="/e/$eventId/t/$teamId" params={{ eventId, teamId: team.id }}>
-                      {team.name}
+                      <span className="truncate">{team.name}</span>
                     </Link>
                   </Badge>
                 )
@@ -98,17 +98,7 @@ function PersonPage() {
       <div className="mx-auto max-w-7xl">
         <div className="grid lg:grid-cols-2">
           <Section
-            title={
-              <>
-                Burndown{" "}
-                {!!burndown.data?.scope && (
-                  <span className="text-sm font-normal text-muted-foreground">
-                    · {burndown.data.remaining} av {burndown.data.scope} igjen ·{" "}
-                    {burndown.data.ahead >= 0 ? `${burndown.data.ahead} foran` : `${-burndown.data.ahead} bak`}
-                  </span>
-                )}
-              </>
-            }
+            title="Burndown"
             right={view.data && <SprintPicker view={view.data} value={sprintId} onChange={setSprintId} />}
           >
             {burndown.data ? <BurndownChart burndown={burndown.data} height={280} /> : <div className="h-[300px]" />}

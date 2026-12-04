@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, Navigate, createFileRoute, redirect } from "@tanstack/react-router";
+import { Navigate, createFileRoute, redirect } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { AppShell } from "~/components/app-shell";
 import { BacChart } from "~/components/charts/bac-chart";
@@ -16,10 +16,9 @@ import {
   rankValue,
 } from "~/components/layout";
 import { UserAvatar } from "~/components/user-avatar";
-import { PeopleLeaderboard, Promille, SCORE_EXPLAINER, TeamLeaderboard } from "~/components/leaderboards";
+import { PeopleLeaderboard, Promille, TeamLeaderboard } from "~/components/leaderboards";
 import { NewIssueButton } from "~/components/new-issue-button";
 import { SprintPicker, useSprintChoice } from "~/components/sprint-picker";
-import { Badge } from "~/components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -85,10 +84,7 @@ function EventPage() {
 
         <div className="grid lg:grid-cols-2">
           <Section title={phase === "after" ? "Team · sluttresultat" : "Team"}>
-            <div className="space-y-3">
-              <TeamLeaderboard eventId={eventId} teams={stats.data?.teams ?? []} highlightTeamId={myTeamId} />
-              <p className="text-xs text-muted-foreground">{SCORE_EXPLAINER}</p>
-            </div>
+            <TeamLeaderboard eventId={eventId} teams={stats.data?.teams ?? []} highlightTeamId={myTeamId} />
           </Section>
           <Section className="lg:border-l" title={phase === "after" ? "Personer · sluttresultat" : "Personer"}>
             <PeopleLeaderboard
@@ -112,11 +108,9 @@ function EventPage() {
 }
 
 function MyMasthead({ me, view, stats }: { me: CurrentUser; view: EventView; stats: EventStats | undefined }) {
-  const eventId = view.event.id;
   const people = stats?.people ?? [];
   const index = people.findIndex((p) => p.user.id === me.id);
   const entry = people[index];
-  const team = stats?.teams.find((t) => t.team.id === view.myTeamId)?.team;
   return (
     <Masthead
       identity={
@@ -125,15 +119,7 @@ function MyMasthead({ me, view, stats }: { me: CurrentUser; view: EventView; sta
           <div className="min-w-0">
             <h1 className="truncate text-3xl font-semibold md:text-4xl">{me.name}</h1>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-              <span>{view.event.name}</span>
               <PhaseLine event={view.event} />
-              {team && (
-                <Badge variant="outline" asChild>
-                  <Link to="/e/$eventId/t/$teamId" params={{ eventId, teamId: team.id }}>
-                    {team.name}
-                  </Link>
-                </Badge>
-              )}
             </div>
           </div>
         </>
@@ -162,16 +148,7 @@ function BurndownSection({ eventId, view, meId }: { eventId: string; view: Event
   const burndown = useQuery(q.burndown(eventId, current.scope, sprintId));
   return (
     <Section
-      title={
-        <>
-          Burndown{" "}
-          {!!burndown.data?.scope && (
-            <span className="text-sm font-normal text-muted-foreground">
-              · {burndown.data.remaining} av {burndown.data.scope} poeng igjen
-            </span>
-          )}
-        </>
-      }
+      title="Burndown"
       right={
         <div className="flex flex-wrap items-center gap-2">
           <SprintPicker view={view} value={sprintId} onChange={setSprintId} />
@@ -327,9 +304,9 @@ function Results({ stats, myId, myTeamId }: { stats: EventStats; myId: string; m
 
 function Result({ label, value, note }: { label: string; value: string; note?: ReactNode }) {
   return (
-    <div>
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="mt-1 text-xl font-semibold">{value}</dd>
+    <div className="min-w-0">
+      <dt className="label-mono">{label}</dt>
+      <dd className="mt-1.5 truncate text-2xl font-semibold tracking-tight">{value}</dd>
       {note && <dd className="mt-1 text-sm text-muted-foreground">{note}</dd>}
     </div>
   );

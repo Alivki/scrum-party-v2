@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { Countdown, useEventPhase } from "~/components/event-status";
+import { Countdown, LiveDot, useEventPhase } from "~/components/event-status";
 import { Promille } from "~/components/leaderboards";
 import { UserAvatar } from "~/components/user-avatar";
 import { Badge } from "~/components/ui/badge";
@@ -33,7 +33,7 @@ export function EventStrip({
             ← {event.name}
           </Link>
         ) : (
-          <span className="font-medium">{event.name}</span>
+          <span className="max-w-64 truncate font-medium">{event.name}</span>
         )}
         <span className="text-muted-foreground">
           {formatDateTime(event.startsAt)} – {formatDateTime(event.endsAt)}
@@ -42,13 +42,13 @@ export function EventStrip({
           {phase === "before" && (
             <>
               <Badge variant="secondary">Starter om</Badge>
-              <Countdown to={event.startsAt} className="font-mono tabular-nums" />
+              <Countdown to={event.startsAt} className="num" />
             </>
           )}
           {phase === "running" && (
             <>
-              <Badge>Pågår</Badge>
-              <Countdown to={event.endsAt} className="font-mono tabular-nums" />
+              <LiveDot />
+              <Countdown to={event.endsAt} className="num" />
               <span className="text-muted-foreground">igjen</span>
             </>
           )}
@@ -84,7 +84,7 @@ export function PhaseLine({ event }: { event: Pick<EventInfo, "startsAt" | "ends
   return (
     <span className="flex items-center gap-1.5">
       <Badge variant="secondary">Starter om</Badge>
-      <Countdown to={event.startsAt} className="font-mono tabular-nums text-foreground" />
+      <Countdown to={event.startsAt} className="num text-foreground" />
     </span>
   );
 }
@@ -116,7 +116,7 @@ export function PageHeader({
     <header className="border-b">
       <div className="mx-auto flex max-w-7xl flex-wrap items-end justify-between gap-4 px-4 py-6 md:px-6">
         <div className="min-w-0">
-          <h1 className="text-3xl font-semibold md:text-4xl">{title}</h1>
+          <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">{title}</h1>
           {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
         </div>
         {children}
@@ -139,7 +139,7 @@ export function Section({
   return (
     <section className={cn("min-w-0 border-b px-4 py-5 md:px-6", className)}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">{title}</h2>
+        <h2 className="text-base font-semibold">{title}</h2>
         {right}
       </div>
       {children}
@@ -167,8 +167,8 @@ export function Masthead({
           <dl className="grid flex-1 grid-cols-2 gap-y-4 sm:grid-cols-4 lg:min-w-[560px]">
             {stats.map((s, i) => (
               <div key={s.label} className={cn("px-4 first:pl-0", i > 0 && "sm:border-l", i === 2 && "pl-0 sm:pl-4")}>
-                <dt className="text-xs text-muted-foreground">{s.label}</dt>
-                <dd className="mt-1 text-2xl font-semibold tabular-nums md:text-3xl">{s.value}</dd>
+                <dt className="label-mono">{s.label}</dt>
+                <dd className="num mt-1.5 text-3xl font-semibold md:text-4xl">{s.value}</dd>
                 {s.note && <dd className="mt-1.5 text-xs text-muted-foreground">{s.note}</dd>}
               </div>
             ))}
@@ -191,7 +191,7 @@ export function PersonIdentity({
     <>
       <UserAvatar user={user} className="size-16 text-lg md:size-20" />
       <div className="min-w-0">
-        <h1 className="truncate text-3xl font-semibold md:text-4xl">{user.name}</h1>
+        <h1 className="truncate text-3xl font-semibold tracking-tight md:text-4xl">{user.name}</h1>
         <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           {user.username && <span>@{user.username}</span>}
           {sub}
@@ -209,7 +209,7 @@ export function pointsStat({ closed, total }: { closed: number; total: number })
     value: (
       <>
         {closed}
-        <span className="text-base text-muted-foreground">/{total}</span>
+        <span className="text-lg font-normal text-muted-foreground">/{total}</span>
       </>
     ),
     note: (
@@ -225,7 +225,7 @@ export function rankValue(rank: number | null, of: number) {
   return rank ? (
     <>
       #{rank}
-      <span className="text-base text-muted-foreground"> av {of}</span>
+      <span className="text-lg font-normal text-muted-foreground"> av {of}</span>
     </>
   ) : (
     "–"

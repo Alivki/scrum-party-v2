@@ -50,7 +50,7 @@ function TeamStep() {
   const busy = join.isPending || create.isPending;
 
   return (
-    <AppShell>
+    <AppShell setup>
       <div className="mx-auto max-w-3xl">
         <div className="flex flex-col items-center text-center">
           <OnboardingSteps current={3} />
@@ -72,7 +72,7 @@ function TeamStep() {
                   {list.map((t) => (
                     <li key={t.id} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
                       <div className="min-w-0 flex-1">
-                        <p className="font-medium">{t.name}</p>
+                        <p className="truncate font-medium">{t.name}</p>
                         <div className="mt-1.5 flex items-center gap-2">
                           <div className="flex -space-x-1.5">
                             {t.members.map((m) => (

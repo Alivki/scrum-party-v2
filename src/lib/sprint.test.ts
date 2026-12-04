@@ -5,6 +5,8 @@ import {
   canChangeDone,
   defaultSprint,
   effectiveSprints,
+  issueDoneLockMessage,
+  issueMoveLockMessage,
   issueSprintId,
   sprintIssues,
   sprintPhase,
@@ -82,6 +84,34 @@ describe("sprints", () => {
     expect(issueSprintId(open, sprints, 12 * H)).toBe("a");
     expect(issueSprintId(open, sprints, 14.5 * H)).toBe("b");
     expect(issueSprintId(gone, sprints, 12 * H)).toBe("a");
+  });
+
+  it("doesn't let issues planned for a later sprint move", () => {
+    const later = { sprintId: "b", completedAt: null };
+    const now = { sprintId: "a", completedAt: null };
+    expect(issueMoveLockMessage(later, sprints, 12 * H)).not.toBe("");
+    expect(issueMoveLockMessage(now, sprints, 12 * H)).toBe("");
+    expect(issueMoveLockMessage(later, sprints, 16 * H)).toBe("");
+  });
+
+  it("carries open issues over from a sprint that's over", () => {
+    const left = { sprintId: "a", completedAt: null };
+    const closed = { sprintId: "a", completedAt: 13 * H };
+    expect(issueSprintId(left, sprints, 12 * H)).toBe("a");
+    // In the break it waits for the next sprint, then counts in it.
+    expect(issueSprintId(left, sprints, 14.5 * H)).toBe("b");
+    expect(issueSprintId(left, sprints, 16 * H)).toBe("b");
+    expect(issueSprintId(closed, sprints, 16 * H)).toBe("a");
+  });
+
+  it("only lets issues in the running sprint be closed", () => {
+    const now = { sprintId: "a", completedAt: null };
+    const later = { sprintId: "b", completedAt: null };
+    const carried = { sprintId: "a", completedAt: null };
+    expect(issueDoneLockMessage(now, sprints, 12 * H)).toBe("");
+    expect(issueDoneLockMessage(later, sprints, 12 * H)).toContain("Sprint 2");
+    expect(issueDoneLockMessage(carried, sprints, 16 * H)).toBe("");
+    expect(issueDoneLockMessage(now, sprints, 14.5 * H)).toContain("Pause");
   });
 
   it("adds up tempo over the sprints that have started", () => {

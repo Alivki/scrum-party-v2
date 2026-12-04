@@ -17,7 +17,7 @@ function ProfilePage() {
   if (!me) return null;
   const onboarding = !me.profileComplete;
   return (
-    <AppShell>
+    <AppShell setup={onboarding}>
       <div className="mx-auto max-w-3xl">
         {!onboarding && (
           <Button variant="ghost" size="sm" className="-ml-3 mb-4" onClick={() => window.history.back()}>

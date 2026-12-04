@@ -1,5 +1,5 @@
 import { getRequest } from "@tanstack/react-start/server";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { auth } from "~/lib/auth.server";
 import { db } from "~/lib/db";
 import {
@@ -9,7 +9,7 @@ import {
   sprint as sprintTable,
   user as userTable,
 } from "~/lib/db/schema";
-import { effectiveSprints } from "~/lib/sprint";
+import { effectiveSprints, nextSprint, runningSprint, type SprintWindow } from "~/lib/sprint";
 import type {
   CurrentUser,
   EventInfo,
@@ -130,6 +130,24 @@ export async function loadSprints(event: typeof eventTable.$inferSelect) {
     ),
     hasSprints: explicit.length > 0,
   };
+}
+
+/**
+ * Moves open issues out of sprints that are over and into the one running
+ * (or the next, in a break), so the stored sprint matches where they count.
+ * Cheap enough to run on every read: it only touches rows that need it.
+ */
+export async function carryOverIssues(eventId: string, sprints: SprintWindow[], now: number) {
+  const target = runningSprint(sprints, now) ?? nextSprint(sprints, now);
+  if (!target || target.id === "event") return;
+  const ended = sprints.filter((s) => s.endsAt < now && s.id !== "event").map((s) => s.id);
+  if (ended.length === 0) return;
+  await db
+    .update(issueTable)
+    .set({ sprintId: target.id })
+    .where(
+      and(eq(issueTable.eventId, eventId), ne(issueTable.status, "done"), inArray(issueTable.sprintId, ended)),
+    );
 }
 
 export function toIssue(r: typeof issueTable.$inferSelect): Issue {

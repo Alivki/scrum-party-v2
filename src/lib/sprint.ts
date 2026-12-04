@@ -76,16 +76,53 @@ export function doneLockMessage(sprints: SprintWindow[], now: number): string {
   return `Pause mellom sprinter. Issues kan lukkes igjen når ${next.name} starter.`;
 }
 
+/** Why nothing on the board can move at `now`, or "" if it can: before the start it's locked. */
+export function boardLockMessage(event: TimeWindow, now: number): string {
+  return now < event.startsAt ? "Arrangementet har ikke startet. Brettet er låst til da." : "";
+}
+
 type SprintedIssue = { sprintId: string | null; completedAt: number | null };
 
 /**
- * The sprint an issue counts in. Usually the one it's planned for. Issues
- * without one (from before the event had sprints, or whose sprint was deleted)
- * go by time: closed ones to the sprint they were closed in, open ones to the
- * sprint running now, else the next, else the last.
+ * Why this issue can't be closed or re-opened at `now`, or "" if it can. On
+ * top of Ferdig being locked between sprints, only issues in the running
+ * sprint can be closed: work planned for a later sprint waits for it.
+ */
+export function issueDoneLockMessage(issue: SprintedIssue, sprints: SprintWindow[], now: number): string {
+  const locked = doneLockMessage(sprints, now);
+  if (locked) return locked;
+  const running = runningSprint(sprints, now)!;
+  const id = issueSprintId(issue, sprints, now);
+  if (id === running.id) return "";
+  const name = sprints.find((s) => s.id === id)?.name ?? "en annen sprint";
+  return `Issuen er planlagt for ${name}. Den kan lukkes når ${name} starter.`;
+}
+
+/**
+ * Why this issue can't be moved at all at `now`, or "" if it can: an issue
+ * planned for a sprint that hasn't started stays put until that sprint starts.
+ */
+export function issueMoveLockMessage(issue: SprintedIssue, sprints: SprintWindow[], now: number): string {
+  const id = issueSprintId(issue, sprints, now);
+  const sprint = sprints.find((s) => s.id === id);
+  if (!sprint || sprint.startsAt <= now) return "";
+  return `Issuen er planlagt for ${sprint.name}. Den kan flyttes når ${sprint.name} starter.`;
+}
+
+/**
+ * The sprint an issue counts in. Usually the one it's planned for, but an
+ * open issue whose sprint is over carries over to the one running now (or the
+ * next, in a break). Issues without a sprint (from before the event had
+ * sprints, or whose sprint was deleted) go by time: closed ones to the sprint
+ * they were closed in, open ones to the sprint running now, else the next,
+ * else the last.
  */
 export function issueSprintId(issue: SprintedIssue, sprints: SprintWindow[], now: number): string {
-  if (issue.sprintId && sprints.some((s) => s.id === issue.sprintId)) return issue.sprintId;
+  const planned = issue.sprintId ? sprints.find((s) => s.id === issue.sprintId) : undefined;
+  if (planned) {
+    if (issue.completedAt !== null || planned.endsAt >= now) return planned.id;
+    return (runningSprint(sprints, now) ?? nextSprint(sprints, now) ?? planned).id;
+  }
   if (issue.completedAt !== null) {
     const at = issue.completedAt;
     return (sprints.findLast((s) => s.startsAt <= at) ?? sprints[0]!).id;
@@ -144,6 +181,9 @@ export interface Burndown {
   ahead: number;
   scope: number;
   remaining: number;
+  /** How many issues are in scope, and how many of them are closed. */
+  issues: number;
+  issuesClosed: number;
 }
 
 // Sample spacing, picked so a window gets at most ~32 samples. Few enough
@@ -196,7 +236,8 @@ export function buildBurndown(
     }
     return scope - burned;
   };
-  const idealAt = (t: number) => round1(scope * (1 - (clamp(t) - startsAt) / span));
+  // Not rounded: rounding each sample to 0.1 made the straight line wobble on small scopes.
+  const idealAt = (t: number) => scope * (1 - (clamp(t) - startsAt) / span);
 
   const times = new Set<number>([startsAt, endsAt]);
   const step = stepFor(span);
@@ -217,6 +258,8 @@ export function buildBurndown(
     ahead: now < startsAt ? 0 : round1(idealAt(nowInWindow) - remaining),
     scope,
     remaining,
+    issues: issues.length,
+    issuesClosed: closed.length,
   };
 }
 

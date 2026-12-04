@@ -355,7 +355,7 @@ function AdminEventPage() {
                 <TableBody>
                   {teamList.map((t) => (
                     <TableRow key={t.id}>
-                      <TableCell className="font-medium">{t.name}</TableCell>
+                      <TableCell className="max-w-48 truncate font-medium">{t.name}</TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <div className="flex -space-x-1.5">
@@ -418,8 +418,8 @@ function AdminEventPage() {
                     return (
                       <TableRow key={p.id}>
                         <TableCell>
-                          <div className="flex items-center gap-2">
-                            <UserAvatar user={p} className="size-7" />
+                          <div className="flex max-w-56 items-center gap-2">
+                            <UserAvatar user={p} className="size-7 shrink-0" />
                             <div className="min-w-0">
                               <p className="truncate font-medium">{p.name}</p>
                               <p className="truncate text-xs text-muted-foreground">@{p.username}</p>

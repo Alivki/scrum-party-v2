@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { ChevronRight } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { AppShell } from "~/components/app-shell";
 import { PhaseBadge } from "~/components/event-status";
 import { OnboardingSteps } from "~/components/onboarding-steps";
 import { Button } from "~/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
 import { joinEvent } from "~/lib/fns/events";
 import { q } from "~/lib/queries";
@@ -30,10 +30,10 @@ function EventsPage() {
   // Step two of getting set up: nothing to show yet but the code field.
   if (events.length === 0 && !admin) {
     return (
-      <AppShell>
+      <AppShell setup>
         <div className="mx-auto flex max-w-md flex-col items-center pt-10 text-center">
           <OnboardingSteps current={2} />
-          <h1 className="mt-8 text-3xl font-semibold">Bli med på et arrangement</h1>
+          <h1 className="mt-8 text-3xl font-semibold tracking-tight">Bli med på et arrangement</h1>
           <p className="mt-2 text-muted-foreground">Skriv inn invitasjonskoden du har fått av arrangøren.</p>
           <JoinForm className="mt-6 w-full" large />
         </div>
@@ -44,44 +44,39 @@ function EventsPage() {
   return (
     <AppShell>
       <div className="mx-auto max-w-5xl">
-        <h1 className="text-3xl font-semibold">Arrangementer</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">Arrangementer</h1>
         <p className="mt-1 text-muted-foreground">
           {admin ? "Alle arrangementer. Lag nye under Admin." : "Arrangementene du er med på."}
         </p>
-        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        <ul className="mt-6 divide-y rounded-lg border">
           {events.map((e) => (
-            <Card key={e.id}>
-              <CardHeader>
-                <div className="flex items-start justify-between gap-2">
-                  <CardTitle className="text-lg">{e.name}</CardTitle>
-                  <PhaseBadge event={e} />
+            <li key={e.id}>
+              <Link
+                to="/e/$eventId"
+                params={{ eventId: e.id }}
+                className="group flex items-center gap-4 px-4 py-4 transition-colors duration-150 hover:bg-muted/60"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="truncate text-base font-semibold">{e.name}</span>
+                    <PhaseBadge event={e} />
+                  </div>
+                  <p className="num mt-1 text-xs text-muted-foreground">
+                    {formatDateTime(e.startsAt)} – {formatDateTime(e.endsAt)} · {e.memberCount} deltakere
+                  </p>
                 </div>
-                <CardDescription>
-                  {formatDateTime(e.startsAt)} – {formatDateTime(e.endsAt)}
-                </CardDescription>
-              </CardHeader>
-              <CardFooter className="mt-auto justify-between">
-                <span className="text-sm text-muted-foreground">{e.memberCount} deltakere</span>
-                <Button asChild>
-                  <Link to="/e/$eventId" params={{ eventId: e.id }}>
-                    Åpne
-                  </Link>
-                </Button>
-              </CardFooter>
-            </Card>
+                <ChevronRight className="size-5 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5" />
+              </Link>
+            </li>
           ))}
-          {!admin && (
-            <Card className="border-dashed shadow-none">
-              <CardHeader>
-                <CardTitle className="text-lg">Bli med på et nytt</CardTitle>
-                <CardDescription>Har du fått en invitasjonskode?</CardDescription>
-              </CardHeader>
-              <CardContent className="mt-auto">
-                <JoinForm />
-              </CardContent>
-            </Card>
-          )}
-        </div>
+        </ul>
+        {!admin && (
+          <div className="mt-8 max-w-md">
+            <h2 className="text-base font-semibold">Bli med på et nytt</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Har du fått en invitasjonskode?</p>
+            <JoinForm className="mt-3" />
+          </div>
+        )}
       </div>
     </AppShell>
   );

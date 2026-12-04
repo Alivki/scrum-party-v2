@@ -9,7 +9,7 @@ import {
   teamMember,
   user as userTable,
 } from "~/lib/db/schema";
-import { loadSprints, toIssue, toPublicUser } from "~/lib/guards.server";
+import { carryOverIssues, loadSprints, toIssue, toPublicUser } from "~/lib/guards.server";
 import {
   currentPromille,
   drinksFromIssues,
@@ -17,7 +17,7 @@ import {
   toUserProfile,
   type PromilleProfile,
 } from "~/lib/promille";
-import { buildBurndown, calcAlcoholUnits, sprintIssues, teamScore, totalAhead } from "~/lib/sprint";
+import { buildBurndown, calcAlcoholUnits, defaultSprint, sprintIssues, teamScore, totalAhead } from "~/lib/sprint";
 import type {
   BurndownScope,
   EventStats,
@@ -32,6 +32,8 @@ import type {
 export async function loadEventData(eventId: string) {
   const [event] = await db.select().from(eventTable).where(eq(eventTable.id, eventId));
   if (!event) throw new Error("Fant ikke arrangementet.");
+  const { sprints } = await loadSprints(event);
+  await carryOverIssues(event.id, sprints, Date.now());
 
   const [members, teams, teamMembers, issues] = await Promise.all([
     db
@@ -66,8 +68,6 @@ export async function loadEventData(eventId: string) {
     members: participants.filter((p) => p.teamId === t.id),
   }));
 
-  const { sprints } = await loadSprints(event);
-
   return {
     event,
     window: { startsAt: event.startsAt.getTime(), endsAt: event.endsAt.getTime() },
@@ -91,11 +91,15 @@ function issuesFor(data: EventData, scope: BurndownScope): Issue[] {
   return data.issues.filter((i) => players.has(i.userId));
 }
 
-/** The burndown of one sprint, or of the whole event when `sprintId` is "all". */
+/**
+ * The burndown of one sprint. Burndowns are only ever per sprint; "all" (or no
+ * choice) means the default one, which in an event without sprints is the
+ * whole event.
+ */
 export function burndownFor(data: EventData, scope: BurndownScope, now: number, sprintId = "all") {
   const issues = issuesFor(data, scope);
-  if (sprintId === "all") return buildBurndown(issues, data.window, now);
-  const sprint = data.sprints.find((s) => s.id === sprintId);
+  const id = sprintId === "all" ? defaultSprint(data.sprints, now).id : sprintId;
+  const sprint = data.sprints.find((s) => s.id === id);
   if (!sprint) throw new Error("Fant ikke sprinten.");
   return buildBurndown(sprintIssues(issues, sprint, data.sprints, now), sprint, now);
 }

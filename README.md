@@ -11,13 +11,15 @@ with a burndown, team and person leaderboards, and a promille estimate per perso
 - **Sprints.** An admin can split an event into sprints (Admin → event → Sprinter: "Del
   opp" into N equal sprints, or add and edit them one by one). Everyone plans their
   issues into a sprint when they add them, so the whole night can be planned at the
-  start. Issues can only be closed while a sprint is running; closing one pulls it into
-  the running sprint. Each sprint has its own burndown, and tempo is added up over the
+  start. Issues can only be moved while their sprint is running: one planned
+  for a later sprint is locked until it starts. Open issues from a sprint that's over carry over
+  to the next one (their stored `sprint_id` is updated); closing one pins it to the sprint it was closed in. Each sprint has its own burndown, and tempo is added up over the
   sprints. Events without sprints work as one sprint.
 - **Invite codes.** After signing up and filling in a profile, people join an event
   with its code.
-- **Before, during and after.** Issues can be logged before the start, but they can't
-  be closed (moved into or out of Ferdig) until the sprint has started; there's a
+- **Before, during and after.** Issues can be logged before the start, but the board is
+  locked (no card moves at all) until the event starts, and they can't be closed
+  (moved into or out of Ferdig) until their sprint has started; there's a
   countdown until then. After the end, Ferdig is locked and the event page shows the
   final results. Both rules are enforced on the server.
 - **Teams.** Anyone can create a team, join one or leave it, one team per person per
@@ -51,10 +53,12 @@ you've logged. Issues created before the start count from the start. See
 ```sh
 bun install
 cp .env.example .env.local     # then set BETTER_AUTH_SECRET
-bun run db:up                  # Postgres 16 on localhost:5433
-bun run db:seed:dev            # runs migrations + demo data
-bun run dev                    # http://localhost:3000
+bun dev                        # starts Postgres (Docker, localhost:5433), migrates, http://localhost:3000
+bun run db:seed:dev            # once, in another terminal: demo data
 ```
+
+`bun dev` needs Docker running. `bun run dev:app` starts only the app, and
+`bun run db:down` stops Postgres.
 
 `db:seed:dev` creates:
 
@@ -88,9 +92,12 @@ bun run typecheck
    and run:
 
    ```sh
-   ADMIN_SEED_USERNAME=admin ADMIN_SEED_PASSWORD='something-strong' bun run db:seed
+   stty -echo; printf 'Admin password: '; read -r ADMIN_SEED_PASSWORD; stty echo; echo
+   ADMIN_SEED_USERNAME=admin ADMIN_SEED_PASSWORD="$ADMIN_SEED_PASSWORD" bun run db:seed
    ```
 
+   Reading the password this way keeps it out of shell history and off the screen.
+   It is never stored as a Railway variable, and the script only logs the username.
    It's idempotent: an existing user with that name is promoted to admin.
 
 ## Changing the schema

@@ -5,6 +5,7 @@ import { DRINK_TYPES } from "~/lib/bac";
 import { db } from "~/lib/db";
 import { issue as issueTable, sprint as sprintTable, user as userTable } from "~/lib/db/schema";
 import {
+  carryOverIssues,
   findEvent,
   requireEventAccess,
   requireEventMember,
@@ -14,7 +15,7 @@ import {
   toIssue,
   toPublicUser,
 } from "~/lib/guards.server";
-import { calcStoryPoints, canChangeDone, doneLockMessage, runningSprint, sprintPhase } from "~/lib/sprint";
+import { boardLockMessage, calcStoryPoints, issueDoneLockMessage, issueMoveLockMessage, runningSprint, sprintPhase } from "~/lib/sprint";
 import type { IssueWithUser } from "~/lib/types";
 
 const Drink = {
@@ -35,6 +36,8 @@ export const listIssues = createServerFn({ method: "GET" })
   )
   .handler(async ({ data }) => {
     await requireEventAccess(data.eventId);
+    const { sprints } = await loadSprints(await findEvent(data.eventId));
+    await carryOverIssues(data.eventId, sprints, Date.now());
     const where = data.userId
       ? and(eq(issueTable.eventId, data.eventId), eq(issueTable.userId, data.userId))
       : eq(issueTable.eventId, data.eventId);
@@ -107,6 +110,12 @@ async function checkSprint(sprintId: string | null, eventId: string) {
   if (!row) throw new Error("Ukjent sprint.");
 }
 
+async function anyIssue(id: string) {
+  const [row] = await db.select().from(issueTable).where(eq(issueTable.id, id));
+  if (!row) throw new Error("Fant ikke issuen.");
+  return row;
+}
+
 async function ownIssue(id: string, userId: string) {
   const [row] = await db.select().from(issueTable).where(eq(issueTable.id, id));
   if (!row) throw new Error("Fant ikke issuen.");
@@ -152,15 +161,24 @@ export const moveIssue = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const u = await requireUser();
-    const existing = await ownIssue(data.id, u.id);
+    const admin = isAdmin(u);
+    // Admins can move anyone's issue, any time; the locks below are for players.
+    const existing = admin ? await anyIssue(data.id) : await ownIssue(data.id, u.id);
     const event = await findEvent(existing.eventId);
     const { sprints } = await loadSprints(event);
     const now = Date.now();
-    const touchesDone = (existing.status === "done") !== (data.status === "done");
-    if (touchesDone && !canChangeDone(sprints, now)) throw new Error(doneLockMessage(sprints, now));
+    if (!admin) {
+      const locked =
+        boardLockMessage({ startsAt: event.startsAt.getTime(), endsAt: event.endsAt.getTime() }, now) ||
+        issueMoveLockMessage(toIssue(existing), sprints, now) ||
+        ((existing.status === "done") !== (data.status === "done")
+          ? issueDoneLockMessage(toIssue(existing), sprints, now)
+          : "");
+      if (locked) throw new Error(locked);
+    }
     const completedAt = data.status === "done" ? (existing.completedAt ?? new Date()) : null;
-    // Closing an issue pulls it into the sprint that's running: work planned
-    // for later, or left over from before, counts where it was done.
+    // Closing an issue pins it to the sprint that's running, so work carried
+    // over from an earlier sprint counts where it was done.
     const running = runningSprint(sprints, now);
     const sprintId =
       data.status === "done" && existing.status !== "done" && running && running.id !== "event"
