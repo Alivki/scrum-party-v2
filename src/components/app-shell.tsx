@@ -60,6 +60,11 @@ export function AppShell({
               <Button variant="ghost" size="sm" asChild>
                 {isAdmin ? <Link to="/admin">Admin</Link> : <Link to="/events">Arrangementer</Link>}
               </Button>
+              {isAdmin && (
+                <Button variant="ghost" size="sm" asChild>
+                  <Link to="/admin/brukere">Brukere</Link>
+                </Button>
+              )}
             </nav>
           )}
           <div className="ml-auto">
@@ -78,6 +83,16 @@ export function AppShell({
                     <DropdownMenuItem asChild>
                       <Link to="/profil">Profil</Link>
                     </DropdownMenuItem>
+                  )}
+                  {isAdmin && (
+                    <>
+                      <DropdownMenuItem asChild>
+                        <Link to="/admin">Arrangementer</Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem asChild>
+                        <Link to="/admin/brukere">Brukere</Link>
+                      </DropdownMenuItem>
+                    </>
                   )}
                   <DropdownMenuItem onSelect={() => logout()}>Logg ut</DropdownMenuItem>
                 </DropdownMenuContent>
