@@ -1,5 +1,6 @@
 import { Camera, ImagePlus, X } from "lucide-react";
 import * as React from "react";
+import { PhotoCropper } from "~/components/photo-cropper";
 import { Avatar, AvatarFallback, AvatarImage } from "~/components/ui/avatar";
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
@@ -22,19 +23,24 @@ export function PhotoCapture({
 }: PhotoCaptureProps) {
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  /** The picked photo, waiting in the cropper. */
+  const [picked, setPicked] = React.useState<string | null>(null);
 
-  async function handleFile(file: File | undefined) {
+  React.useEffect(() => () => {
+    if (picked) URL.revokeObjectURL(picked);
+  }, [picked]);
+
+  function handleFile(input: HTMLInputElement) {
+    const file = input.files?.[0];
+    // Cleared so picking the same file again still opens the cropper.
+    input.value = "";
     if (!file) return;
-    setError(null);
-    setBusy(true);
-    try {
-      const dataUrl = await fileToSquareDataUrl(file, OUTPUT_SIZE);
-      onChange(dataUrl);
-    } catch (e: any) {
-      setError(e?.message ?? "Klarte ikke å lese bildet.");
-    } finally {
-      setBusy(false);
+    if (!file.type.startsWith("image/")) {
+      setError("Det er ikke et bilde.");
+      return;
     }
+    setError(null);
+    setPicked(URL.createObjectURL(file));
   }
 
   return (
@@ -67,7 +73,7 @@ export function PhotoCapture({
                 capture="user"
                 className="sr-only"
                 disabled={busy}
-                onChange={(e) => handleFile(e.target.files?.[0])}
+                onChange={(e) => handleFile(e.currentTarget)}
               />
             </label>
           </Button>
@@ -80,46 +86,29 @@ export function PhotoCapture({
                 accept="image/*"
                 className="sr-only"
                 disabled={busy}
-                onChange={(e) => handleFile(e.target.files?.[0])}
+                onChange={(e) => handleFile(e.currentTarget)}
               />
             </label>
           </Button>
         </div>
-        <p className="text-xs text-muted-foreground">{busy ? "Leser…" : "Valgfritt"}</p>
+        <p className="text-xs text-muted-foreground">{busy ? "Leser…" : "Valgfritt. Du velger utsnitt etterpå."}</p>
         {error && (
           <p role="alert" className="text-xs text-destructive">
             {error}
           </p>
         )}
       </div>
+      <PhotoCropper
+        src={picked}
+        outputSize={OUTPUT_SIZE}
+        quality={OUTPUT_QUALITY}
+        onCancel={() => setPicked(null)}
+        onDone={(dataUrl) => {
+          setBusy(false);
+          onChange(dataUrl);
+          setPicked(null);
+        }}
+      />
     </div>
   );
-}
-
-async function fileToSquareDataUrl(file: File, size: number): Promise<string> {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await loadImage(url);
-    const canvas = document.createElement("canvas");
-    canvas.width = size;
-    canvas.height = size;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Canvas ikke støttet.");
-    const min = Math.min(img.naturalWidth, img.naturalHeight);
-    const sx = (img.naturalWidth - min) / 2;
-    const sy = (img.naturalHeight - min) / 2;
-    ctx.drawImage(img, sx, sy, min, min, 0, 0, size, size);
-    return canvas.toDataURL("image/jpeg", OUTPUT_QUALITY);
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
-
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error("Klarte ikke å lese bildet."));
-    img.src = src;
-  });
 }
