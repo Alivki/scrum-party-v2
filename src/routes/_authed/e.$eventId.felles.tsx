@@ -4,6 +4,7 @@ import { ArrowLeft, Maximize2, Minimize2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BacChart } from "~/components/charts/bac-chart";
 import { BurndownChart } from "~/components/charts/burndown-chart";
+import { DiscoLights } from "~/components/disco-lights";
 import { Countdown, useEventPhase, useNow } from "~/components/event-status";
 import { KanbanBoard } from "~/components/kanban-board";
 import { PeopleLeaderboard, Promille, TeamLeaderboard } from "~/components/leaderboards";
@@ -91,8 +92,9 @@ function FellesPage() {
   }
 
   return (
-    <div ref={rootRef} className="flex h-screen w-screen flex-col overflow-hidden bg-background">
-      <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-2">
+    <div ref={rootRef} className="relative flex h-screen w-screen flex-col overflow-hidden bg-[oklch(0.14_0.01_70)]">
+      <DiscoLights className="pointer-events-none absolute inset-0 h-full w-full opacity-40" />
+      <header className="relative flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-2">
         <h1 className="max-w-[40vw] truncate text-2xl font-semibold tracking-tight">{event.name}</h1>
         <span className="num text-sm text-muted-foreground">{teams.data?.participants.length ?? 0} deltakere</span>
         <div className="ml-auto flex items-center gap-3">
@@ -115,7 +117,7 @@ function FellesPage() {
         </div>
       </header>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_28rem]">
+      <div className="relative grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_28rem]">
         {focus ? (
           <FocusView
             eventId={eventId}
