@@ -16,6 +16,7 @@ import {
   rankValue,
 } from "~/components/layout";
 import { UserAvatar } from "~/components/user-avatar";
+import { WrappedBanner } from "~/components/wrapped-banner";
 import { PeopleLeaderboard, Promille, TeamLeaderboard } from "~/components/leaderboards";
 import { NewIssueButton } from "~/components/new-issue-button";
 import { SprintPicker, useSprintChoice } from "~/components/sprint-picker";
@@ -34,6 +35,7 @@ import { useCurrentUser } from "~/lib/session";
 import { issueSprintId, sprintPhase } from "~/lib/sprint";
 import type { BurndownScope, CurrentUser, EventStats, EventView } from "~/lib/types";
 import { errorMessage } from "~/lib/utils";
+import { wrappedUrl } from "~/lib/wrapped";
 
 export const Route = createFileRoute("/_authed/e/$eventId/")({
   // Admins follow the event from the projector view.
@@ -75,7 +77,9 @@ function EventPage() {
       {isMember && <MyMasthead me={me} view={view.data} stats={stats.data} />}
 
       <div className="mx-auto max-w-7xl">
-        {phase === "after" && stats.data && <Results stats={stats.data} myId={me.id} myTeamId={myTeamId} />}
+        {phase === "after" && stats.data && (
+          <Results stats={stats.data} myId={me.id} myTeamId={myTeamId} wrapped={wrappedUrl(eventId)} />
+        )}
 
         <div className={isMember ? "grid lg:grid-cols-2" : ""}>
           <BurndownSection eventId={eventId} view={view.data} meId={me.id} />
@@ -266,7 +270,17 @@ function BoardSection({
   );
 }
 
-function Results({ stats, myId, myTeamId }: { stats: EventStats; myId: string; myTeamId: string | null }) {
+function Results({
+  stats,
+  myId,
+  myTeamId,
+  wrapped,
+}: {
+  stats: EventStats;
+  myId: string;
+  myTeamId: string | null;
+  wrapped: string | null;
+}) {
   const bestTeam = stats.teams[0];
   const bestPerson = stats.people[0];
   const myRank = stats.people.findIndex((p) => p.user.id === myId);
@@ -276,6 +290,7 @@ function Results({ stats, myId, myTeamId }: { stats: EventStats; myId: string; m
   const total = stats.people.reduce((s, p) => s + p.pointsTotal, 0);
   return (
     <Section title="Resultater">
+      {wrapped && <WrappedBanner href={wrapped} className="mb-6" />}
       <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Result label="Vinnerteam" value={bestTeam?.team.name ?? "–"} note={bestTeam && `${bestTeam.score} poeng`} />
         <Result

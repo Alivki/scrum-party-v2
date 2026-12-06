@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute, redirect } from "@tanstack/react-router";
-import { ArrowLeft, Maximize2, Minimize2, X } from "lucide-react";
+import { ArrowLeft, Maximize2, Minimize2, Sparkles, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BacChart } from "~/components/charts/bac-chart";
 import { BurndownChart } from "~/components/charts/burndown-chart";
@@ -21,6 +21,7 @@ import {
 import { q } from "~/lib/queries";
 import { nextSprint, runningSprint } from "~/lib/sprint";
 import type { BurndownScope, EventStats, SprintInfo } from "~/lib/types";
+import { wrappedUrl } from "~/lib/wrapped";
 
 // The projector view: one screen, no scrolling the page. The burndown (for
 // everyone, one team, or all teams side by side) next to both leaderboards.
@@ -85,6 +86,7 @@ function FellesPage() {
   // Room for the totals above the chart and the legend under it.
   const chartHeight = Math.max(200, chartBox.height - 120);
   const finished = phase === "after";
+  const wrapped = finished ? wrappedUrl(eventId) : null;
 
   async function toggleFullscreen() {
     if (document.fullscreenElement) await document.exitFullscreen();
@@ -99,6 +101,14 @@ function FellesPage() {
         <span className="num text-sm text-muted-foreground">{teams.data?.participants.length ?? 0} deltakere</span>
         <div className="ml-auto flex items-center gap-3">
           <SprintClock sprints={view.data!.sprints} hasSprints={view.data!.hasSprints} now={now} />
+          {wrapped && (
+            <Button size="sm" asChild>
+              <a href={wrapped}>
+                <Sparkles />
+                Se Wrapped
+              </a>
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="icon"

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Scrumfest 2 Wrapped</title>
+<script>
+  // Phones and tall windows get the story version, everything else the slides.
+  var v = new URLSearchParams(location.search).get("v");
+  var phone = v ? v === "mobil" : matchMedia("(max-width: 820px), (max-aspect-ratio: 4/5)").matches;
+  location.replace((phone ? "mobil/" : "pc/") + location.hash);
+</script>
+<style>
+  html, body { margin: 0; height: 100%; background: #1b1b1b; color: #fff; font: 600 18px/1.4 system-ui, sans-serif; }
+  body { display: grid; place-items: center; }
+  nav { display: flex; gap: 24px; opacity: 0; animation: show 0.3s 1.5s forwards; }
+  a { color: #cff6fc; }
+  @keyframes show { to { opacity: 1; } }
+</style>
+</head>
+<body>
+<nav><a href="mobil/">Mobil</a><a href="pc/">PC</a></nav>
+</body>
+</html>

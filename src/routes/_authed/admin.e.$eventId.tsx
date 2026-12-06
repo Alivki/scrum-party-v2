@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Copy, MoreHorizontal, Plus, Presentation, Scissors } from "lucide-react";
+import { ArrowLeft, Copy, MoreHorizontal, Plus, Presentation, Scissors, Sparkles } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { AppShell } from "~/components/app-shell";
 import { useConfirm } from "~/components/confirm";
@@ -63,6 +63,7 @@ import {
 import { adminDeleteUser } from "~/lib/fns/users";
 import { q } from "~/lib/queries";
 import { sprintPhase } from "~/lib/sprint";
+import { wrappedUrl } from "~/lib/wrapped";
 import { formatDateTime } from "~/lib/time";
 import type { SprintInfo, Team } from "~/lib/types";
 import { errorMessage } from "~/lib/utils";
@@ -182,6 +183,14 @@ function AdminEventPage() {
             </p>
           </div>
           <div className="flex items-center gap-2">
+            {wrappedUrl(eventId) && (
+              <Button variant="outline" asChild>
+                <a href={wrappedUrl(eventId)!}>
+                  <Sparkles />
+                  Wrapped
+                </a>
+              </Button>
+            )}
             <Button asChild>
               <Link to="/e/$eventId/felles" params={{ eventId }}>
                 <Presentation />
